@@ -107,15 +107,14 @@ def svg(p, w, h, alt, css, body):
 
 
 def hero(p):
-    css = (".h{font-size:146px;letter-spacing:-4px}@keyframes live{50%{opacity:.25}}"
+    css = (".h{font-size:64px;letter-spacing:-1.2px}@keyframes live{50%{opacity:.25}}"
            f".dot{{fill:{p['hot']};animation:live 2.4s ease-in-out infinite}}")
-    return svg(p, W, 408, "Delwo Athauda. I build software and get it live. Full-stack engineer for web apps, "
+    return svg(p, W, 192, "Delwo Athauda. I build software and get it live. Full-stack engineer for web apps, "
                "mobile apps and AI products, in Colombo, Sri Lanka.", css,
                f'<text class="w" font-size="17" x="{M}" y="50">Delwo Athauda</text>'
                f'<text class="s" font-size="16" text-anchor="end" x="{W - M}" y="50">Colombo, Sri Lanka</text>'
-               f'<text class="t h" x="{M - 8}" y="184">I build software</text>'
-               f'<text class="t h" x="{M - 4}" y="310">and get it live<tspan class="dot">.</tspan></text>'
-               f'<text class="b" font-size="21" x="{M}" y="376">'
+               f'<text class="t h" x="{M - 3}" y="118">I build software and get it live<tspan class="dot">.</tspan></text>'
+               f'<text class="b" font-size="18" x="{M}" y="156">'
                'Full-stack engineer for web apps, mobile apps and AI products.</text>')
 
 
