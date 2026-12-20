@@ -1,0 +1,36 @@
+# Redraws the profile images from the public contribution graph and card/pulls.json,
+# and commits them when they change.
+name: Update profile images
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["card/*.py", "card/pulls.json", ".github/workflows/card.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: card
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: python3 card/test_card.py
+      - name: Draw the images
+        run: python3 card/card.py
+      - name: Save it if it changed
+        run: |
+          git add card/*.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update profile images"
+          git push
