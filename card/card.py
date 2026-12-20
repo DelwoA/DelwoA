@@ -3,10 +3,11 @@
 
 hero      what I do, in one line
 work      how much I ship: totals, and one block per merged pull request
-tests     how many code pull requests come with tests
 live      production deployments per month
-stack     which parts of a product each recent pull request touched
-weekday, projects, depth      three smaller facts
+parts     how often recent pull requests touched each part of a product
+stack     the tools I use
+weekday, projects      two smaller facts
+email, linkedin, x     contact buttons
 
 Contributions come from the public contribution graph. Everything else comes from
 pulls.json, which collect.py writes. Standard library only.
@@ -25,7 +26,26 @@ USER = "DelwoA"
 HERE = pathlib.Path(__file__).parent
 W, M = 830, 32                  # card width and margin
 DAYS = 84                       # days on the pull request chart
-LAYERS = ("Interface", "Server", "Database", "Tests", "Docs")
+PARTS = (("Product UI", "Every screen people use"), ("APIs and services", "The logic behind each screen"),
+         ("Data", "How information is stored"), ("Testing", "Checks that it keeps working"),
+         ("Documentation", "So others can pick it up"))
+# Every tool here is in the code of at least one of my projects. Logos: simple-icons (CC0).
+# Black means the logo has no colour of its own, so it follows the theme.
+BLACK = "#000000"
+STACK = (
+    ("Web apps", 0, 0, (("typescript", "TypeScript", "#3178C6"), ("react", "React", "#087EA4"),
+                         ("nextdotjs", "Next.js", BLACK), ("tailwindcss", "Tailwind CSS", "#0891B2"))),
+    ("APIs and services", 1, 0, (("nodedotjs", "Node.js", "#3C873A"), ("python", "Python", "#3776AB"),
+                        ("fastapi", "FastAPI", "#009688"), ("zod", "Zod", "#3E67B1"))),
+    ("Data", 2, 0, (("postgresql", "PostgreSQL", "#4169E1"), ("drizzle", "Drizzle", "#5C8A00"),
+                        ("prisma", "Prisma", "#2D3748"))),
+    ("Mobile and desktop", 3, 0, (("swift", "Swift", "#F05138"), ("flutter", "Flutter", "#02569B"),
+                                  ("electron", "Electron", "#47848F"))),
+    ("AI", 0, 1, (("claude", "Claude", "#D97757"), ("vercel", "Vercel AI SDK", BLACK))),
+    ("Testing", 1, 1, (("vitest", "Vitest", "#6E9F18"), ("playwright", "Playwright", "#2EAD33"))),
+    ("Cloud", 2, 1, (("vercel", "Vercel", BLACK), ("cloudflare", "Cloudflare", "#F38020"))),
+    ("", 3, 1, (("docker", "Docker", "#2496ED"), ("githubactions", "GitHub Actions", "#2088FF"))),
+)
 AREAS = ("SaaS platforms", "Commerce", "AI products", "Billing", "Websites", "Other")
 
 # Colours from dorian.bot. The area colours were checked for colour-blind separation
@@ -78,8 +98,8 @@ def stats(contributions, pulls):
     weekdays = [0] * 7
     for d, c in pulls["days"].items():
         weekdays[dt.date.fromisoformat(d).weekday()] += sum(c.values())
-    return {"weekdays": weekdays, "live": pulls["live"], "tests": pulls["tests"],
-            "projects": pulls["projects_per_week"], "layers": pulls["layers"],
+    return {"weekdays": weekdays, "live": pulls["live"],
+            "projects": pulls["projects_per_week"], "parts": pulls["parts"],
             "contributions": sum(contributions.values()), "streak": streak(contributions),
             "merged": sum(sum(c.values()) for c in pulls["days"].values()),
             "chart": chart, "areas": areas, "recent": sum(areas.values())}
@@ -122,7 +142,7 @@ def work(p, st):
     out = []
     totals = ((f"{st['merged']:,}", "pull requests merged", "in 12 months"),
               (f"{round(st['recent'] / (DAYS / 7)):,}", "merged per week", f"last {DAYS // 7} weeks, average"),
-              (f"{st['contributions']:,}", "contributions", "in 12 months"),
+              (f"{st['contributions']:,}", "contributions", "mostly in private repos"),
               (f"{st['streak']:,}", "day streak" if st["streak"] != 1 else "day so far", "contributing daily"))
     for x, (n, a, b) in zip((M, 244, 430, 642), totals):
         out.append(f'<text class="t" font-size="86" letter-spacing="-2" x="{x - 3}" y="98">{n}</text>'
@@ -130,9 +150,9 @@ def work(p, st):
                    f'<text class="s" font-size="14" x="{x}" y="146">{b}</text>')
 
     out.append(f'<path d="M{M} 176.5H{W - M}" stroke="{p["edge"]}"/>'
-               f'<text class="w" font-size="17" x="{M}" y="212">Each block is a merged pull request</text>'
+               f'<text class="w" font-size="17" x="{M}" y="212">Each block is one finished change</text>'
                f'<text class="s" font-size="14" text-anchor="end" x="{W - M}" y="212">'
-               f'{st["recent"]:,} in the last {DAYS // 7} weeks, updated {st["chart"][-1][0]:%-d %b %Y}</text>')
+               f'{st["recent"]:,} merged pull requests in {DAYS // 7} weeks, updated {st["chart"][-1][0]:%-d %b %Y}</text>')
     base, room, left = 432, 190, M + 26
     col = (W - M - left) / DAYS
     top = max([sum(c.values()) for _, c in st["chart"]] + [10])
@@ -189,89 +209,105 @@ def bars(p, x, base, w, h, values, labels, size=13):
 
 
 GROW = "@keyframes grow{from{transform:scaleY(0)}}.g{animation:grow .6s cubic-bezier(.2,.8,.2,1) backwards}"
-HALF, PAD = 409, 28
-
-
-def headline(number, first, second):
-    return (f'<text class="t" font-size="112" letter-spacing="-3" x="{PAD - 4}" y="118">{number}</text>'
-            f'<text class="w" font-size="16" x="{PAD}" y="152">{first}</text>'
-            f'<text class="s" font-size="15" x="{PAD}" y="174">{second}</text>')
-
-
-def tests(p, st):
-    code, tested = st["tests"]["code"], st["tests"]["tested"]
-    share = f"{100 if tested == code else min(99, round(100 * tested / code))}%" if code else "0%"
-    columns = 46
-    gap = min((HALF - 2 * PAD) / columns, 118 / max(1, -(-code // columns)))
-    dots = {True: "", False: ""}
-    for i in range(code):
-        dots[i < tested] += (f"M{PAD + i % columns * gap:.1f} {206 + i // columns * gap:.1f}"
-                             f"h{gap - 2:.1f}v{gap - 2:.1f}h-{gap - 2:.1f}z")
-    return svg(p, HALF, 330, f"{share} of code pull requests add or update tests: {tested} of {code}.", "",
-               headline(share, "of my code changes come with tests", f"{tested:,} of {code:,} code pull requests")
-               + f'<path fill="{p["hot"]}" d="{dots[True]}"/><path fill="{p["bar"]}" d="{dots[False]}"/>')
+HALF = 409
+ICONS = json.loads((HERE / "icons.json").read_text())
 
 
 def live(p, st):
     months = st["live"]["months"]
     total, projects = sum(months.values()), st["live"]["projects"]
-    return svg(p, HALF, 330, f"{total} production deployments across {projects} projects in 12 months.", GROW,
-               headline(f"{total:,}", "releases to production",
-                        f"across {projects} project{'' if projects == 1 else 's'} in 12 months")
-               + bars(p, PAD - 2, 296, HALF - 2 * PAD + 4, 72, list(months.values()),
-                      [f"{dt.date.fromisoformat(m + '-01'):%b}" for m in months], 12))
+    return svg(p, W, 262, f"{total} releases to production across {projects} projects in 12 months.", GROW,
+               f'<text class="t" font-size="112" letter-spacing="-3" x="{M - 4}" y="124">{total:,}</text>'
+               f'<text class="w" font-size="17" x="{M}" y="160">releases to production</text>'
+               f'<text class="b" font-size="15" x="{M}" y="186">Each one put a new version live.</text>'
+               f'<text class="s" font-size="15" x="{M}" y="208">{projects} project{"" if projects == 1 else "s"}, '
+               'last 12 months</text>'
+               + bars(p, 318, 212, W - M - 316, 150, list(months.values()),
+                      [f"{dt.date.fromisoformat(m + '-01'):%b}" for m in months]))
 
 
-def stack(p, st):
-    pulls = st["layers"]
-    wide = sum(len(x) >= 3 for x in pulls)
-    left, right = M + 92, W - M - 56
+def parts(p, st):
+    pulls = st["parts"]
+    left, right = M + 206, W - M - 62
     step = (right - left) / max(len(pulls), 1)
-    out = [f'<text class="t" font-size="50" letter-spacing="-1" x="{M - 2}" y="72">From the screen to the database</text>'
-           f'<text class="b" font-size="15" x="{M}" y="102">My last {len(pulls)} pull requests, oldest to newest. '
-           f'Each line is one that changed that layer.</text>']
-    for i, layer in enumerate(LAYERS):
-        y = 130 + i * 40
-        hits = [n for n, x in enumerate(pulls) if layer in x]
-        marks = "".join(f"M{left + n * step:.1f} {y}h{step - 1:.1f}v30h-{step - 1:.1f}z" for n in hits)
-        share = f"{round(100 * len(hits) / len(pulls))}%" if pulls else "0%"
-        out.append(f'<rect x="{left}" y="{y}" width="{right - left}" height="30" fill="{p["grid"]}" opacity=".6"/>'
-                   f'<path class="r" style="animation-delay:{.2 + i * .12:.2f}s" '
-                   f'fill="{p["hot"] if layer == "Tests" else p["ink"]}" d="{marks}"/>'
-                   f'<text class="w" font-size="14" x="{M}" y="{y + 20}">{layer}</text>'
-                   f'<text class="t" font-size="26" text-anchor="end" x="{W - M}" y="{y + 24}">{share}</text>')
-    return svg(p, W, 352, f"Layers touched by the last {len(pulls)} pull requests. {wide} changed three or more layers.",
+    out = [f'<text class="t" font-size="50" letter-spacing="-1" x="{M - 2}" y="72">I work across the whole product</text>'
+           f'<text class="b" font-size="15" x="{M}" y="102">How many of my last {len(pulls)} pull requests touched '
+           'each part. One can touch several.</text>']
+    shares = []
+    for i, (part, meaning) in enumerate(PARTS):
+        y, n = 132 + i * 52, sum(part in x for x in pulls)
+        share = f"{round(100 * n / len(pulls))}%" if pulls else "0%"
+        shares.append(f"{part} {share}")
+        tick = lambda a, b: "".join(f"M{left + k * step:.1f} {y}h{step - 1:.1f}v32h-{step - 1:.1f}z" for k in range(a, b))
+        out.append(f'<text class="w" font-size="15" x="{M}" y="{y + 13}">{part}</text>'
+                   f'<text class="s" font-size="13" x="{M}" y="{y + 31}">{meaning}</text>'
+                   f'<path fill="{p["edge"]}" d="{tick(n, len(pulls))}"/>'
+                   f'<path class="r" style="animation-delay:{.2 + i * .12:.2f}s" fill="{p["hot"]}" d="{tick(0, n)}"/>'
+                   f'<text class="t" font-size="30" text-anchor="end" x="{W - M}" y="{y + 27}">{share}</text>')
+    return svg(p, W, 408, f"Share of my last {len(pulls)} pull requests that touched each part: {', '.join(shares)}.",
                "@keyframes show{from{opacity:0}}.r{animation:show .6s backwards}", "".join(out))
 
 
+def logo(p, name, colour, x, y, size):
+    """A tool's logo on a rounded tile."""
+    tile, mark = (p["ink"], p["bg"]) if colour == BLACK else (colour, "#FFFFFF")
+    inset = size * .2
+    return (f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{size * .24:.1f}" fill="{tile}"/>'
+            f'<path transform="translate({x + inset:.1f} {y + inset:.1f}) scale({size * .6 / 24:.3f})" '
+            f'fill="{mark}" d="{ICONS[name]}"/>')
+
+
+def stack(p):
+    out = [f'<text class="t" font-size="50" letter-spacing="-1" x="{M - 2}" y="72">What I build with</text>']
+    for title, column, row, tools in STACK:
+        x, y = M + column * 196, 112 + row * 200
+        out.append(f'<text class="s" font-size="14" x="{x}" y="{y}">{title}</text>')
+        for i, (name, label, colour) in enumerate(tools):
+            top = y + 16 + i * 40
+            out.append(logo(p, name, colour, x, top, 28)
+                       + f'<text class="w" font-size="14" x="{x + 39}" y="{top + 19}">{label}</text>')
+    tools = ", ".join(label for *_, group in STACK for _, label, _ in group)
+    return svg(p, W, 430, f"What I build with: {tools}.", "", "".join(out))
+
+
 def fact(p, title, lines, values, labels):
-    return svg(p, 270, 290, f"{title}. {' '.join(lines)}", GROW,
-               f'<text class="t" font-size="46" letter-spacing="-1" x="20" y="60">{title}</text>'
-               f'<text class="b" font-size="14" x="21" y="86">{lines[0]}</text>'
-               f'<text class="b" font-size="14" x="21" y="105">{lines[1]}</text>'
-               + bars(p, 18, 254, 234, 100, values, labels, 12))
+    return svg(p, HALF, 290, f"{title}. {' '.join(lines)}", GROW,
+               f'<text class="t" font-size="50" letter-spacing="-1" x="26" y="64">{title}</text>'
+               f'<text class="b" font-size="15" x="28" y="91">{lines[0]}</text>'
+               f'<text class="s" font-size="15" x="28" y="112">{lines[1]}</text>'
+               + bars(p, 26, 252, HALF - 52, 96, values, labels))
 
 
 def facts(p, st):
     names = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     day = names[st["weekdays"].index(max(st["weekdays"]))]
-    yield "weekday", fact(p, day, ("is when I merge the most.", "Pull requests by day of the week."),
-                          st["weekdays"], [n[0] for n in names])
+    yield "weekday", fact(p, day, ("is when I finish the most work.", "Merged pull requests by day of the week"),
+                          st["weekdays"], [n[:3] for n in names])
     most = max(st["projects"])
-    yield "projects", fact(p, f"{most} project{'' if most == 1 else 's'}", ("moving in my busiest week.",
-                           f"Projects per week, last {len(st['projects'])} weeks."), st["projects"],
+    yield "projects", fact(p, f"{most} project{'' if most == 1 else 's'}", ("moved forward in my busiest week.",
+                           f"Projects per week, last {len(st['projects'])} weeks"), st["projects"],
                            [f"{st['chart'][0][0]:%b}"] + [""] * (len(st["projects"]) - 2) + ["Now"])
-    counts = [sum(len(x) == n for x in st["layers"]) for n in range(1, len(LAYERS) + 1)]
-    deep = sum(counts[2:])
-    share = f"{round(100 * deep / len(st['layers']))}%" if st["layers"] else "0%"
-    yield "depth", fact(p, share, ("of my changes span 3+ layers.", f"Layers changed, last {len(st['layers'])} requests."),
-                        counts, [str(n) for n in range(1, len(LAYERS) + 1)])
+
+
+def button(p, label, icon, strong):
+    fill, ink = (p["ink"], p["bg"]) if strong else (p["bg"], p["ink"])
+    if icon == "email":
+        mark = (f'<g transform="translate(22 21)" fill="none" stroke="{ink}" stroke-width="2" stroke-linejoin="round">'
+                '<rect x="1" y="3" width="20" height="16" rx="2.5"/><path d="M1.5 5.5 11 12.5l9.5-7"/></g>')
+    else:
+        mark = f'<path transform="translate(23 22) scale(.833)" fill="{ink}" d="{ICONS[icon]}"/>'
+    return svg(p, 270, 64, label, "", f'<rect width="270" height="64" fill="{fill}"/>{mark}'
+               f'<text class="w" font-size="15" style="fill:{ink}" x="58" y="37.5">{label}</text>'
+               f'<path d="M235 37.500l10-10m-8 0h8v8" fill="none" stroke="{ink}" stroke-width="1.8"/>')
 
 
 def render(st):
     for theme, p in (("light", LIGHT), ("dark", DARK)):
-        for name, image in (("hero", hero(p)), ("work", work(p, st)), ("tests", tests(p, st)), ("live", live(p, st)),
-                            ("stack", stack(p, st)), *facts(p, st)):
+        for name, image in (("hero", hero(p)), ("work", work(p, st)), ("live", live(p, st)),
+                            ("parts", parts(p, st)), ("stack", stack(p)), *facts(p, st),
+                            ("email", button(p, "Email me", "email", True)),
+                            ("linkedin", button(p, "Message on LinkedIn", "linkedin", False)),
+                            ("x", button(p, "Message on X", "x", False))):
             yield f"{name}-{theme}", image
 
 
@@ -279,4 +315,4 @@ if __name__ == "__main__":
     st = stats(parse(fetch()), json.loads((HERE / "pulls.json").read_text()))
     for name, image in render(st):
         (HERE / f"{name}.svg").write_text(image)
-    print({k: v for k, v in st.items() if k not in ("chart", "layers")})
+    print({k: v for k, v in st.items() if k not in ("chart", "parts")})

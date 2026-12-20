@@ -1,6 +1,10 @@
+import contextlib
 import datetime as dt
+import io
+import subprocess
 import unittest
 import xml.dom.minidom
+from unittest import mock
 
 import card
 import collect
@@ -21,9 +25,8 @@ def page(days):
     return out
 
 
-def pull(when, repo="me/app", files=(), checks=None):
-    return {"mergedAt": when, "repository": {"nameWithOwner": repo}, "files": {"nodes": [{"path": f} for f in files]},
-            "commits": {"nodes": [{"commit": {"statusCheckRollup": checks and {"state": checks}}}]}}
+def pull(when, repo="me/app", files=()):
+    return {"mergedAt": when, "repository": {"nameWithOwner": repo}, "files": {"nodes": [{"path": f} for f in files]}}
 
 
 def deploy(when="2026-12-01T00:00:00Z", repo="me/app", oid="a", env="Production", state="SUCCESS", login="DelwoA"):
@@ -70,18 +73,11 @@ class Pulls(unittest.TestCase):
         self.assertEqual((st["merged"], st["recent"], sum(st["areas"].values())), (14, 5, 5))
 
 
-    def test_tests_count_only_against_code_changes(self):
-        when = "2026-12-01T00:00:00Z"
-        out = saved([pull(when, files=["src/a.ts", "src/a.test.ts"], checks="SUCCESS"), pull(when, files=["src/a.ts"]),
-                     pull(when, files=["README.md"]), pull(when, files=["tests/only.ts"], checks="FAILURE")])
-        self.assertEqual(out["tests"], {"code": 2, "tested": 1})
-        self.assertEqual(out["checks"], {"ran": 2, "green": 1})
-
-    def test_layers(self):
-        self.assertEqual(collect.layers(["app/page.tsx", "app/api/x/route.ts", "db/0001.sql", "README.md"]),
-                         ["Interface", "Server", "Database", "Docs"])
-        self.assertEqual(collect.layers(["server/api/page.test.tsx"]), ["Tests"])
-        self.assertEqual([n for n, _ in collect.LAYERS], list(card.LAYERS))
+    def test_parts(self):
+        self.assertEqual(collect.parts(["app/page.tsx", "app/api/x/route.ts", "db/0001.sql", "README.md"]),
+                         ["Product UI", "APIs and services", "Data", "Documentation"])
+        self.assertEqual(collect.parts(["server/api/page.test.tsx"]), ["Testing"])
+        self.assertEqual([n for n, _ in collect.PARTS], [n for n, _ in card.PARTS])
 
     def test_projects_per_week(self):
         out = saved([pull("2026-12-20T01:00:00Z", "a/a"), pull("2026-12-15T01:00:00Z", "a/b"),
@@ -96,6 +92,16 @@ class Deployments(unittest.TestCase):
                             deploy(oid="e", login="someone"), deploy(oid="f", when="2025-11-01T00:00:00Z")], TODAY)
         self.assertEqual((sum(out["months"].values()), out["months"]["2026-12"], out["projects"]), (2, 2, 2))
 
+    def run_gh(self, stderr):
+        done = subprocess.CompletedProcess([], 1, "", stderr)
+        with mock.patch("subprocess.run", return_value=done), contextlib.redirect_stdout(io.StringIO()):
+            return collect.deployments("me/gone", TODAY)
+
+    def test_a_deleted_repository_is_skipped_but_other_failures_stop(self):
+        self.assertEqual(self.run_gh("GraphQL: Could not resolve to a Repository with the name 'me/gone'."), [])
+        with self.assertRaises(SystemExit):
+            self.run_gh("HTTP 502")
+
     def test_months_cross_the_year(self):
         months = collect.months(dt.date(2027, 2, 1))
         self.assertEqual((len(months), months[0], months[-1]), (12, "2026-03", "2027-02"))
@@ -103,12 +109,12 @@ class Deployments(unittest.TestCase):
 
 class Drawing(unittest.TestCase):
     def test_every_state_draws_valid_svg(self):
-        busy = [pull("2026-12-01T00:00:00Z", f"a/{i % 9}", ["a.tsx", "a.test.ts"], "SUCCESS") for i in range(400)]
+        busy = [pull("2026-12-01T00:00:00Z", f"a/{i % 9}", ["a.tsx", "a.test.ts"]) for i in range(400)]
         for pulls in ([], busy[:1], busy):
             for counts in ([0] * 365, [5000] * 365):
                 st = card.stats(year(counts), saved(pulls, [deploy()] if pulls else []))
                 images = list(card.render(st))
-                self.assertEqual(len(images), 16)
+                self.assertEqual(len(images), 20)
                 for _, image in images:
                     xml.dom.minidom.parseString(image)
 
