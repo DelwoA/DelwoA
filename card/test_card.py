@@ -1,6 +1,7 @@
 import contextlib
 import datetime as dt
 import io
+import re
 import subprocess
 import unittest
 import xml.dom.minidom
@@ -117,6 +118,30 @@ class Drawing(unittest.TestCase):
                 self.assertEqual(len(images), 20)
                 for _, image in images:
                     xml.dom.minidom.parseString(image)
+
+    def test_readme_gets_each_images_description(self):
+        st = card.stats(year([3] * 365), saved([pull("2026-12-01T00:00:00Z", files=["a.tsx"])], [deploy()]))
+        images = list(card.render(st))
+        text = card.readme((card.HERE.parent / "README.md").read_text(), images)
+        for name, image in images:
+            if name.endswith("-light"):
+                alt = re.search(r'aria-label="([^"]*)"', image).group(1)
+                self.assertIn(f'alt="{alt}" src="https://raw.githubusercontent.com/DelwoA/DelwoA/main/card/{name}.svg"', text)
+        self.assertIn('alt="1 release to production across 1 project in 12 months."', text)
+        self.assertIn("Full-stack engineer in Colombo, Sri Lanka", text)
+
+    def test_readme_keeps_everything_else(self):
+        images = [("x-light", card.svg(card.LIGHT, 10, 10, 'Say "hi" & go', "", "")), ("x-dark", "<svg/>")]
+        text = '<p>top</p><img alt="old" src="/card/x-light.svg" width="9"><img alt="keep" src="/card/x-dark.svg">'
+        self.assertEqual(card.readme(text, images),
+                         '<p>top</p><img alt="Say &quot;hi&quot; &amp; go" src="/card/x-light.svg" width="9">'
+                         '<img alt="keep" src="/card/x-dark.svg">')
+
+    def test_readme_must_show_each_image_once(self):
+        images = [("x-light", card.svg(card.LIGHT, 10, 10, "x", "", ""))]
+        for text in ("", '<img alt="a" src="/card/x-light.svg"><img alt="b" src="/card/x-light.svg">'):
+            with self.assertRaises(SystemExit):
+                card.readme(text, images)
 
 
 if __name__ == "__main__":
