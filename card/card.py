@@ -10,7 +10,9 @@ weekday, projects      two smaller facts
 email, linkedin, x     contact buttons
 
 Contributions come from the public contribution graph. Everything else comes from
-pulls.json, which collect.py writes. Standard library only.
+pulls.json, which collect.py writes. Each image's description also goes into its alt
+text in README.md, so search engines and screen readers read the same numbers.
+Standard library only.
 
     python3 card/card.py
 """
@@ -216,7 +218,9 @@ ICONS = json.loads((HERE / "icons.json").read_text())
 def live(p, st):
     months = st["live"]["months"]
     total, projects = sum(months.values()), st["live"]["projects"]
-    return svg(p, W, 262, f"{total} releases to production across {projects} projects in 12 months.", GROW,
+    plural = lambda n, word: f"{n:,} {word}{'' if n == 1 else 's'}"
+    return svg(p, W, 262, f"{plural(total, 'release')} to production across {plural(projects, 'project')} "
+               "in 12 months.", GROW,
                f'<text class="t" font-size="112" letter-spacing="-3" x="{M - 4}" y="124">{total:,}</text>'
                f'<text class="w" font-size="17" x="{M}" y="160">releases to production</text>'
                f'<text class="b" font-size="15" x="{M}" y="186">Each one put a new version live.</text>'
@@ -271,7 +275,7 @@ def stack(p):
 
 
 def fact(p, title, lines, values, labels):
-    return svg(p, HALF, 290, f"{title}. {' '.join(lines)}", GROW,
+    return svg(p, HALF, 290, f"{title} {lines[0]} {lines[1]}.", GROW,
                f'<text class="t" font-size="50" letter-spacing="-1" x="26" y="64">{title}</text>'
                f'<text class="b" font-size="15" x="28" y="91">{lines[0]}</text>'
                f'<text class="s" font-size="15" x="28" y="112">{lines[1]}</text>'
@@ -311,8 +315,23 @@ def render(st):
             yield f"{name}-{theme}", image
 
 
+def readme(text, images):
+    """Puts each light image's description in its alt text in the README."""
+    for name, image in images:
+        if not name.endswith("-light"):
+            continue
+        alt = re.search(r'aria-label="([^"]*)"', image).group(1)  # already escaped by svg()
+        text, n = re.subn(rf'alt="[^"]*"(?= src="[^"]*/card/{name}\.svg")', lambda _: f'alt="{alt}"', text)
+        if n != 1:
+            raise SystemExit(f"README.md should show {name}.svg once, but shows it {n} times.")
+    return text
+
+
 if __name__ == "__main__":
     st = stats(parse(fetch()), json.loads((HERE / "pulls.json").read_text()))
-    for name, image in render(st):
+    images = list(render(st))
+    for name, image in images:
         (HERE / f"{name}.svg").write_text(image)
+    page = HERE.parent / "README.md"
+    page.write_text(readme(page.read_text(), images))
     print({k: v for k, v in st.items() if k not in ("chart", "parts")})
