@@ -15,4 +15,4 @@
 <a href="https://x.com/Delwo_A"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DelwoA/DelwoA/main/card/x-dark.svg"><img alt="Message on X" src="https://raw.githubusercontent.com/DelwoA/DelwoA/main/card/x-light.svg" width="270"></picture></a>
 <a href="https://www.linkedin.com/in/delwoathauda/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/DelwoA/DelwoA/main/card/linkedin-dark.svg"><img alt="Message on LinkedIn" src="https://raw.githubusercontent.com/DelwoA/DelwoA/main/card/linkedin-light.svg" width="270"></picture></a>
 
-<sub>Delwo Athauda · Full-stack engineer in Colombo, Sri Lanka · Web apps, mobile apps and AI products built with TypeScript, React, Next.js, Node.js, Python, Swift and Flutter</sub>
+<sub>Delwo Athauda · Full-stack engineer in Colombo, Sri Lanka<br>Web, mobile and AI products built with TypeScript, React, Next.js, Node.js, Python, Swift and Flutter</sub>
